@@ -21,7 +21,7 @@ pub(crate) enum Pause {
 
 enum UppificatorAction {
     Restart,
-    Resume,
+    RestartAfterBuild,
     Stop,
     Wait,
 }
@@ -59,9 +59,9 @@ impl Uppificator {
             loop {
                 match self.next_event(&mut child).await {
                     UppificatorAction::Restart => break,
-                    UppificatorAction::Resume => {
+                    UppificatorAction::RestartAfterBuild => {
                         resuming_after_build = true;
-                        continue;
+                        break;
                     }
                     UppificatorAction::Stop => break 'run,
                     UppificatorAction::Wait => continue,
@@ -88,14 +88,18 @@ impl Uppificator {
             },
             p = self.pause_feed.recv() => {
                 if matches!(p, Some(Pause::Pause)) {
+                    stop(child).await;
                     loop {
                         match self.pause_feed.recv().await {
-                            Some(Pause::Unpause) => return UppificatorAction::Resume,
+                            Some(Pause::Unpause) => return UppificatorAction::RestartAfterBuild,
+                            None => return UppificatorAction::Stop,
                             _ => continue,
                         }
                     }
+                } else if p.is_none() {
+                    UppificatorAction::Stop
                 } else {
-                    UppificatorAction::Resume
+                    UppificatorAction::Wait
                 }
             }
             _ = self.stopper.changed() => {

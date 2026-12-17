@@ -30,11 +30,9 @@ impl Buildifier {
             }
 
             let build_result = self.build_once().await;
-            if !self.has_ever_built {
-                self.has_ever_built = matches!(build_result, Ok(true));
-            }
-
-            if self.has_ever_built {
+            let build_succeeded = matches!(build_result, Ok(true));
+            if build_succeeded {
+                self.has_ever_built = true;
                 if self.uppificator_pauser.send(Pause::Unpause).await.is_err() {
                     break;
                 }
